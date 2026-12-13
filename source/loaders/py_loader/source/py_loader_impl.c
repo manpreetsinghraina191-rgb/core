@@ -3653,7 +3653,9 @@ int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, 
 
 int py_loader_impl_method_descriptor_check(PyObject *obj)
 {
-	/* Methods implemented in C: method_descriptor (generator.send) and wrapper_descriptor (generator.__next__) */
+	/* Methods implemented in C are stored in the class as method_descriptor (e.g. list.append)
+	* or wrapper_descriptor (special methods like __len__ or __next__). They behave like the
+	* functions defined in a Python class, but they are not detected as TYPE_FUNCTION */
 	return PyObject_TypeCheck(obj, PyMethodDescrTypePtr()) || PyObject_TypeCheck(obj, PyWrapperDescrTypePtr());
 }
 
