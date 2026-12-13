@@ -189,6 +189,8 @@ static size_t py_loader_impl_discover_callable_args_count(struct loader_impl_py_
 
 static int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, struct function_type *f);
 
+static int py_loader_impl_method_descriptor_check(PyObject *obj);
+
 static int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *callable, struct method_type *m, bool is_static);
 
 static struct type_type *py_loader_impl_get_type(struct loader_impl_type *impl, PyObject *obj);
@@ -3649,6 +3651,12 @@ int py_loader_impl_discover_func(struct loader_impl_type *impl, PyObject *func, 
 	return 1;
 }
 
+int py_loader_impl_method_descriptor_check(PyObject *obj)
+{
+	/* Methods implemented in C: method_descriptor (generator.send) and wrapper_descriptor (generator.__next__) */
+	return PyObject_TypeCheck(obj, PyMethodDescrTypePtr()) || PyObject_TypeCheck(obj, PyWrapperDescrTypePtr());
+}
+
 int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *callable, struct method_type *m, bool is_static)
 {
 	struct loader_impl_py_type *py_impl = loader_impl_get(impl);
@@ -3733,7 +3741,7 @@ int py_loader_impl_discover_method(struct loader_impl_type *impl, PyObject *call
 		/* We are trying to inspect a non callable object or inspect.signature does not support the type */
 		PyErr_Clear();
 
-		if (PyCFunction_Check(callable))
+		if (PyCFunction_Check(callable) || py_loader_impl_method_descriptor_check(callable))
 		{
 			struct signature_type *s = method_signature(m);
 
@@ -3945,7 +3953,7 @@ int py_loader_impl_discover_class(struct loader_impl_type *impl, PyObject *py_cl
 				type_id_name(py_loader_impl_capi_to_value_type(impl, tuple_val)),
 				is_static_method);
 
-			if (member_type == TYPE_FUNCTION || is_static_method)
+			if (member_type == TYPE_FUNCTION || is_static_method || py_loader_impl_method_descriptor_check(tuple_val))
 			{
 				enum async_id func_synchronicity = SYNCHRONOUS;
 				size_t args_count;
